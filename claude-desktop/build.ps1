@@ -2,7 +2,8 @@
 # Needs Go, GCC (MinGW) and Node.js on PATH.
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
-function Run { $exe, $rest = $args; & $exe @rest; if ($LASTEXITCODE) { throw "$exe failed with code $LASTEXITCODE" } }
+# @(...) keeps $rest an array: Windows PowerShell 5.1 splats a lone string char by char.
+function Run { $exe = $args[0]; $rest = @($args | Select-Object -Skip 1); & $exe @rest; if ($LASTEXITCODE) { throw "$exe failed with code $LASTEXITCODE" } }
 
 $env:CGO_ENABLED = '1'
 $version = git rev-parse --short HEAD

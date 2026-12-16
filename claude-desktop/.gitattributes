@@ -1,0 +1,2 @@
+# update-tools.js writes LF; keep the checkout the same so a build does not dirty the tree on Windows.
+server/tools.json text eol=lf
