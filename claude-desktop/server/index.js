@@ -64,7 +64,13 @@ function launch() {
   const proc = spawn(EXE, ['-store', path.join(DATA, 'store'), 'serve', '-addr', `${HOST}:${PORT}`, '-full-history'], {
     stdio: ['ignore', logFile, logFile],
     windowsHide: true,
-    env: { ...process.env, WHATSAPP_MCP_MEDIA_ROOT: files },
+    // Name and icon under WhatsApp > Linked devices; sent only when pairing.
+    env: {
+      WHATSAPP_MCP_DEVICE_NAME: 'Correta BOT IA',
+      WHATSAPP_MCP_DEVICE_PLATFORM: 'DESKTOP',
+      ...process.env,
+      WHATSAPP_MCP_MEDIA_ROOT: files,
+    },
   });
   fs.closeSync(logFile);
   child = proc;

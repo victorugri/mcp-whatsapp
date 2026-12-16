@@ -3,11 +3,12 @@
 # Este fork
 
 Fork pessoal de `Sealjay/mcp-whatsapp`. O que é nosso fica em `claude-desktop/`, em
-`.github/workflows/claude-desktop.yml` e neste arquivo. Evite mudar arquivos do projeto
+`.github/workflows/claude-desktop.yml`, em `cmd/whatsapp-mcp/device_identity*.go` e neste arquivo. Evite mudar arquivos do projeto
 original: cada mudança lá pode virar conflito ao puxar atualizações.
 
 - `claude-desktop/server/index.js`: ponte MCP (stdio) que liga o servidor, filtra as ferramentas e o desliga ao sair.
 - `claude-desktop/server/tools.json`: ferramentas visíveis para o Claude. Gerado; mude com `node claude-desktop/update-tools.js +ferramenta -ferramenta`.
+- `cmd/whatsapp-mcp/device_identity.go`: nome e ícone em "Dispositivos conectados", via `WHATSAPP_MCP_DEVICE_NAME` e `WHATSAPP_MCP_DEVICE_PLATFORM` (`DESKTOP`, `CHROME`…). Só valem ao parear de novo; o `index.js` define os valores.
 - `claude-desktop/build.ps1`: compila, testa e empacota no Windows. O GitHub Actions usa o mesmo script.
 
 ## Regras
