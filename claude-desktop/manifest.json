@@ -1,0 +1,16 @@
+{
+  "manifest_version": "0.3",
+  "name": "whatsapp-pessoal",
+  "display_name": "WhatsApp (pessoal)",
+  "version": "1.0.0",
+  "description": "Lê e envia mensagens do seu WhatsApp pelo Claude. Roda só no seu computador.",
+  "long_description": "Empacota o servidor open source Sealjay/mcp-whatsapp (commit 8878f9e, licença MIT), sucessor mantido da ideia do lharries/whatsapp-mcp. O servidor liga e desliga junto com o Claude e escuta só em 127.0.0.1. As mensagens ficam em %USERPROFILE%\\.whatsapp-claude. Projeto independente, sem vínculo com Meta ou WhatsApp.",
+  "author": { "name": "Empacotado para uso pessoal" },
+  "license": "MIT",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/server/index.js"], "env": {} }
+  },
+  "compatibility": { "platforms": ["win32"], "runtimes": { "node": ">=18.0.0" } }
+}

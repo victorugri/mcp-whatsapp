@@ -1,0 +1,46 @@
+name: Claude Desktop extension
+
+# Builds and tests on real Windows. Push a tag like desktop-v1.0.1 to publish a release.
+# (Tags starting with "v" belong to the upstream container workflow.)
+on:
+  push:
+    branches: [main, claude-desktop]
+    tags: ['desktop-v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: ./claude-desktop/build.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whatsapp-pessoal
+          path: claude-desktop/dist/whatsapp-pessoal.mcpb
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: whatsapp-pessoal
+      - run: gh release create "$GITHUB_REF_NAME" whatsapp-pessoal.mcpb --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,525 @@
+[
+ {
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  },
+  "description": "Fetch the encrypted media payload (image, video, audio, document, sticker) for a previously-cached message, decrypt it, and write it to a local file under the store directory; returns the absolute path. For image, sticker and audio downloads at most 5 MiB, the decrypted bytes are ALSO embedded in the tool result as an ImageContent or AudioContent block so remote MCP clients can view or hear the payload without accessing the daemon's filesystem. Videos and documents are not embedded (too large or not renderable inline). Optionally also writes the decrypted file to `output_path`, which must live under the configured media root (`WHATSAPP_MCP_MEDIA_ROOT`, default `<store>/uploads/`). If WhatsApp's CDN refuses the stored media link (HTTP 403/404/410, typical for media from history sync, whose signed links expire), the daemon asks the account's own phone once to re-upload the file, waits up to 30 seconds for its answer, downloads once more, validates the payload against the cached size and SHA-256, and only then stores the verified link; the phone must be online, and if it no longer has the file the call fails saying so. Recovery also works in read-only mode: the request goes only to the account's own phone, and no notification is sent to the sender or chat. Idempotent — repeated calls for the same message return the cached file path. Prerequisite: the message must contain media; use list_messages to find media message IDs. Returns a JSON object `{Success, Message, MediaType, Filename, Path}` as the first content block, followed by an optional ImageContent/AudioContent block for renderable media.",
+  "inputSchema": {
+   "properties": {
+    "chat_jid": {
+     "description": "WhatsApp JID: individual as `<digits>@s.whatsapp.net` or bare phone digits, group as `<digits>-<timestamp>@g.us`",
+     "type": "string"
+    },
+    "message_id": {
+     "description": "WhatsApp message ID of a media message (use `message_id` from list_messages)",
+     "type": "string"
+    },
+    "output_path": {
+     "description": "optional absolute path under the configured media root (`WHATSAPP_MCP_MEDIA_ROOT`, default `<store>/uploads/`); parent directory must exist; an existing file is left untouched and the call succeeds only if it already holds identical media, otherwise it fails; omit to write only to the daemon cache",
+     "type": "string"
+    }
+   },
+   "required": [
+    "message_id",
+    "chat_jid"
+   ],
+   "type": "object"
+  },
+  "name": "download_media"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  },
+  "description": "(reads local cache; works while disconnected) Fetch metadata for a single cached chat by JID. Read-only; no side effects. Use list_chats to discover chat JIDs, or get_group_info for live group metadata. Returns a JSON object with chat metadata and `last_incoming_reacted_by_me` independently of the optional preview, or the JSON literal `null` when the chat is not in the cache.",
+  "inputSchema": {
+   "properties": {
+    "chat_jid": {
+     "description": "WhatsApp JID: individual as `<digits>@s.whatsapp.net` or bare phone digits, group as `<digits>-<timestamp>@g.us`",
+     "type": "string"
+    },
+    "include_last_message": {
+     "default": true,
+     "description": "if true, include the chat's most recent message in the result (defaults to true)",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "chat_jid"
+   ],
+   "type": "object"
+  },
+  "name": "get_chat"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  },
+  "description": "Fetch live group metadata (subject, topic, participants with admin flags, announce/locked settings, invite config) for the given group JID. Read-only; no side effects. Use list_groups to discover which groups exist. Returns a JSON object describing the group.",
+  "inputSchema": {
+   "properties": {
+    "chat_jid": {
+     "description": "WhatsApp JID: individual as `<digits>@s.whatsapp.net` or bare phone digits, group as `<digits>-<timestamp>@g.us`",
+     "type": "string"
+    }
+   },
+   "required": [
+    "chat_jid"
+   ],
+   "type": "object"
+  },
+  "name": "get_group_info"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  },
+  "description": "(reads local cache; works while disconnected) Fetch a specific cached message and the surrounding messages in its chat, plus the message it replies to. Read-only; no side effects. Use list_messages to search across chats, or with chat_jid when the ID is cached in more than one conversation, which this tool reports as an error. Returns a JSON object with the target message and arrays of messages before and after it; each message includes `read_state` (`read_by_me`, `read_by_other` or `unknown` as in list_messages), `edited: true` when edited, `revoked: true` with `revoked_at` when deleted for everyone (their text and media are kept), and, for a reply, `quoted_message_id`, `quoted_chat_jid`, `quoted_sender_jid` and `quoted_text` as the reply carried them, with the cached original as `quoted_message` when it can be verified in the same conversation, or `quoted_message_missing: true` when the original is unavailable.",
+  "inputSchema": {
+   "properties": {
+    "after": {
+     "default": 5,
+     "description": "messages to fetch after the target (default 5; non-positive values fall back to the default)",
+     "type": "number"
+    },
+    "before": {
+     "default": 5,
+     "description": "messages to fetch before the target (default 5; non-positive values fall back to the default)",
+     "type": "number"
+    },
+    "message_id": {
+     "description": "WhatsApp message ID of the target message (use the `[ID: …]` value from list_messages)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "message_id"
+   ],
+   "type": "object"
+  },
+  "name": "get_message_context"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  },
+  "description": "Check the WhatsApp connection and read-only mode without retrieving a pairing QR or changing the account. Use pairing_status only for authorised setup. Returns JSON with `connected`, `paired`, `connection_state`, `connection_state_since` and `read_only`; outside allowed-chats mode it can also include `own_jid` and `own_phone` when paired, or a `hint` when unpaired.",
+  "inputSchema": {
+   "properties": {},
+   "required": [],
+   "type": "object"
+  },
+  "name": "get_status"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  },
+  "description": "(reads local cache; works while disconnected) List cached chats as a JSON array, filtered by name and sorted by activity or name. For chats waiting for a reply, keep incoming previews where both `last_is_from_me` and `last_incoming_reacted_by_me` are false. Use get_chat for one JID or list_groups for groups only.",
+  "inputSchema": {
+   "properties": {
+    "include_last_message": {
+     "default": true,
+     "description": "if true, include each chat's most recent message in the result (defaults to true)",
+     "type": "boolean"
+    },
+    "limit": {
+     "default": 20,
+     "description": "max chats to return (default 20)",
+     "type": "number"
+    },
+    "page": {
+     "default": 0,
+     "description": "zero-based page index for paging through results (default 0)",
+     "type": "number"
+    },
+    "query": {
+     "description": "case-insensitive substring to match against chat name",
+     "type": "string"
+    },
+    "sort_by": {
+     "default": "last_active",
+     "description": "sort order: `last_active` (most-recent first, default) or `name` (alphabetic)",
+     "enum": [
+      "last_active",
+      "name"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "name": "list_chats"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  },
+  "description": "List the paired user's current groups from WhatsApp, limited to allowed chats when configured. This read-only call may refresh local group data; use get_group_info to inspect one group. Returns a JSON array of group metadata with JIDs, subjects, participants and settings.",
+  "inputSchema": {
+   "properties": {},
+   "required": [],
+   "type": "object"
+  },
+  "name": "list_groups"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true
+  },
+  "description": "Search cached WhatsApp messages by chat, sender, time or text, or use get_message_context for one known ID. This is read-only and offline unless you opt into backfill, which requests history from your phone and caches any replies even in read-only mode; use request_sync for manual requests. Returns text with optional context, reply quotes, reaction counts (yours marked), edit and deletion markers, and `read_state` (`read_by_me`, `read_by_other` or `unknown`); pass `next_cursor` as `cursor` for stable paging as messages arrive.",
+  "inputSchema": {
+   "properties": {
+    "after": {
+     "description": "ISO-8601 UTC lower bound on message timestamp (exclusive)",
+     "type": "string"
+    },
+    "backfill": {
+     "description": "opt in to a bounded asynchronous history request for one unfiltered first page; default false",
+     "type": "boolean"
+    },
+    "before": {
+     "description": "ISO-8601 UTC upper bound on message timestamp (exclusive)",
+     "type": "string"
+    },
+    "chat_jid": {
+     "description": "filter to messages in this chat (WhatsApp JID: individual as `<digits>@s.whatsapp.net` or bare phone digits, group as `<digits>-<timestamp>@g.us`)",
+     "type": "string"
+    },
+    "context_after": {
+     "default": 1,
+     "description": "messages to include after each match (default 1, capped at 20 server-side)",
+     "type": "number"
+    },
+    "context_before": {
+     "default": 1,
+     "description": "messages to include before each match (default 1, capped at 20 server-side)",
+     "type": "number"
+    },
+    "cursor": {
+     "description": "opaque `next_cursor` value from a previous response; resumes strictly after that position (timestamp key + message ID tie-break) and takes precedence over `page`; edits and deletions keep it valid because rows are never removed from the cache",
+     "type": "string"
+    },
+    "include_context": {
+     "default": true,
+     "description": "if true, attach a few surrounding messages to each match (defaults to true)",
+     "type": "boolean"
+    },
+    "limit": {
+     "default": 20,
+     "description": "max messages to return (default 20, capped at 100 server-side)",
+     "type": "number"
+    },
+    "page": {
+     "default": 0,
+     "description": "zero-based page index for offset pagination (default 0); offsets shift as new messages arrive, so prefer `cursor` for stable walks",
+     "type": "number"
+    },
+    "query": {
+     "description": "case-insensitive substring to match within message body (text, or the caption of an image, video or document; edited messages match their latest text; messages deleted for everyone still match)",
+     "type": "string"
+    },
+    "sender_phone_number": {
+     "description": "filter to messages sent by this phone or JID (WhatsApp JID: individual as `<digits>@s.whatsapp.net` or bare phone digits, group as `<digits>-<timestamp>@g.us`)",
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "name": "list_messages"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  },
+  "description": "Ask WhatsApp servers to backfill historical messages for a chat into the local cache; messages arrive asynchronously and become queryable via list_messages once delivered. No effect on the chat itself or other users. The request is always anchored on a real cached message, because WhatsApp resolves the cursor by message key. Use `anchor: \"oldest\"` to extend history backwards, calling repeatedly to walk back `count` messages at a time; `anchor: \"newest\"` (the default) only fills gaps below the most recent message. Returns a plain-text confirmation describing what was requested. An empty result afterwards means the server served nothing for that cursor, typically because the history predates WhatsApp's retention for linked devices.",
+  "inputSchema": {
+   "properties": {
+    "anchor": {
+     "description": "which cached message to anchor on: `oldest` to extend history backwards, `newest` to fill recent gaps (default)",
+     "enum": [
+      "newest",
+      "oldest"
+     ],
+     "type": "string"
+    },
+    "chat_jid": {
+     "description": "WhatsApp JID: individual as `<digits>@s.whatsapp.net` or bare phone digits, group as `<digits>-<timestamp>@g.us`",
+     "type": "string"
+    },
+    "count": {
+     "default": 50,
+     "description": "how many messages to request before the anchor (default 50)",
+     "type": "number"
+    },
+    "from_timestamp": {
+     "description": "ISO-8601 UTC timestamp; anchors on the newest cached message at or before this time, falling back to the oldest cached message when nothing is cached that far back. Ignored when `anchor` is set",
+     "type": "string"
+    },
+    "use_lid": {
+     "default": true,
+     "description": "resolve the chat to its LID form (default true). Messages predating WhatsApp's LID migration are keyed on the phone-number JID; set false when walking back past that boundary returns empty batches",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "chat_jid"
+   ],
+   "type": "object"
+  },
+  "name": "request_sync"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  },
+  "description": "(reads local cache; works while disconnected) Search the cached WhatsApp contact list by case-insensitive substring of name or phone number. Read-only; no side effects. Use is_on_whatsapp to verify whether an unknown phone number is registered. Returns a JSON array of contact objects (each with JID, push name, full name, and phone).",
+  "inputSchema": {
+   "properties": {
+    "query": {
+     "description": "case-insensitive substring to match against name or phone",
+     "type": "string"
+    }
+   },
+   "required": [
+    "query"
+   ],
+   "type": "object"
+  },
+  "name": "search_contacts"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true
+  },
+  "description": "Send an audio file as a WhatsApp voice note (waveform UI, push-to-play); non-ogg inputs are transcoded via ffmpeg before upload. Reversible via delete_message (revoke). Use send_file when you want the audio delivered as a regular attachment instead of a voice note. Prerequisites: ffmpeg must be on PATH for non-ogg inputs. Returns a JSON object `{Success, Message, ID}` where `ID` is the WhatsApp message ID on success.",
+  "inputSchema": {
+   "properties": {
+    "mark_chat_read": {
+     "default": false,
+     "description": "if true, also ack recent incoming messages in the chat to clear the unread badge (defaults to false)",
+     "type": "boolean"
+    },
+    "media_path": {
+     "description": "absolute path to the audio file; must sit under the configured media root (`WHATSAPP_MCP_MEDIA_ROOT`, default `<store>/uploads/`)",
+     "type": "string"
+    },
+    "recipient": {
+     "description": "Send target: digits only (E.164 without `+`, no spaces or punctuation); or `<digits>@s.whatsapp.net`; or group `<digits>-<timestamp>@g.us`",
+     "type": "string"
+    },
+    "view_once": {
+     "default": false,
+     "description": "if true, mark the voice note as view-once (defaults to false)",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "recipient",
+    "media_path"
+   ],
+   "type": "object"
+  },
+  "name": "send_audio_message"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true
+  },
+  "description": "Upload and send a picture, video, document, raw audio attachment, or static WebP sticker via WhatsApp, and store the outgoing message in the local cache. Use delete_message to request revocation, send_audio_message for voice notes, or send_message for plain text. Returns `{Success, Message, ID}` with the WhatsApp message ID on success.",
+  "inputSchema": {
+   "properties": {
+    "as_sticker": {
+     "default": false,
+     "description": "send a static 512 × 512 .webp file of at most 100 KiB as a sticker; leave caption empty and view_once false (defaults to false)",
+     "type": "boolean"
+    },
+    "caption": {
+     "description": "optional caption for image/video/document submessages; ignored for raw audio",
+     "type": "string"
+    },
+    "mark_chat_read": {
+     "default": false,
+     "description": "if true, also ack recent incoming messages in the chat to clear the unread badge (defaults to false)",
+     "type": "boolean"
+    },
+    "media_path": {
+     "description": "absolute path to the media file; must sit under the configured media root (`WHATSAPP_MCP_MEDIA_ROOT`, default `<store>/uploads/`)",
+     "type": "string"
+    },
+    "recipient": {
+     "description": "Send target: digits only (E.164 without `+`, no spaces or punctuation); or `<digits>@s.whatsapp.net`; or group `<digits>-<timestamp>@g.us`",
+     "type": "string"
+    },
+    "view_once": {
+     "default": false,
+     "description": "if true, mark image/video/audio submessages as view-once; silently ignored for documents (defaults to false)",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "recipient",
+    "media_path"
+   ],
+   "type": "object"
+  },
+  "name": "send_file"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true
+  },
+  "description": "Send and cache a WhatsApp text message, fetching the first link if previews are enabled. Use send_reply for a quote or send_reaction for an emoji, and edit_message or delete_message to correct or revoke a send. Returns {Success, Message, ID}, plus Outcome for client_message_id: confirmed, refused, conflict or unknown (check the chat before using a new ID).",
+  "inputSchema": {
+   "properties": {
+    "client_message_id": {
+     "description": "optional retry ID of 1–128 printable characters; reuse with identical arguments to retrieve the outcome without sending, fetching previews or marking messages read again (10,000 IDs per account, no expiry)",
+     "type": "string"
+    },
+    "link_preview": {
+     "default": true,
+     "description": "when server previews are enabled (off by default), fetch the first http(s) URL and its thumbnail, revealing the daemon IP to both hosts (defaults to true); set false to skip both requests",
+     "type": "boolean"
+    },
+    "mark_chat_read": {
+     "default": false,
+     "description": "if true, also ack recent incoming messages in the chat to clear the unread badge (defaults to false)",
+     "type": "boolean"
+    },
+    "mentions": {
+     "description": "group-only mentions as full non-device participant JIDs (`<digits>@s.whatsapp.net` or `<digits>@lid`), each member at most once, with a standalone `@<digits>` token using the group's addressing mode in the message; defaults to no mentions",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "message": {
+     "description": "message body text",
+     "type": "string"
+    },
+    "recipient": {
+     "description": "Send target: digits only (E.164 without `+`, no spaces or punctuation); or `<digits>@s.whatsapp.net`; or group `<digits>-<timestamp>@g.us`",
+     "type": "string"
+    }
+   },
+   "required": [
+    "recipient",
+    "message"
+   ],
+   "type": "object"
+  },
+  "name": "send_message"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  },
+  "description": "Add or replace an emoji reaction on an existing message; recipients see the small emoji badge attached to the original message. Reversible by calling again with an empty `emoji` string (clears the reaction); for a fresh message use send_message and for a quoted reply use send_reply. Returns the plain-text string `Reaction sent` on success.",
+  "inputSchema": {
+   "properties": {
+    "chat_jid": {
+     "description": "WhatsApp JID: individual as `<digits>@s.whatsapp.net` or bare phone digits, group as `<digits>-<timestamp>@g.us`",
+     "type": "string"
+    },
+    "emoji": {
+     "description": "single emoji to react with; pass an empty string to clear an existing reaction",
+     "type": "string"
+    },
+    "message_id": {
+     "description": "WhatsApp message ID of the target message (use `message_id` from list_messages)",
+     "type": "string"
+    },
+    "sender_jid": {
+     "description": "JID of the original sender; optional when the message is in the local cache (the sender is then looked up), pass it for a message that is not cached (WhatsApp JID: individual as `<digits>@s.whatsapp.net` or bare phone digits, group as `<digits>-<timestamp>@g.us`)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "chat_jid",
+    "message_id"
+   ],
+   "type": "object"
+  },
+  "name": "send_reaction"
+ },
+ {
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true
+  },
+  "description": "Send a text message that visibly quotes a previous message; recipients see the new text with the quoted message attached. Reversible via delete_message (revoke) or edit_message (correct text). Use send_message for a fresh non-quoting message and send_reaction for an emoji acknowledgement. Returns the plain-text string `Reply sent` on success.",
+  "inputSchema": {
+   "properties": {
+    "body": {
+     "description": "reply text body",
+     "type": "string"
+    },
+    "chat_jid": {
+     "description": "WhatsApp JID: individual as `<digits>@s.whatsapp.net` or bare phone digits, group as `<digits>-<timestamp>@g.us`",
+     "type": "string"
+    },
+    "target_message_id": {
+     "description": "WhatsApp message ID of the message being quoted (use `message_id` from list_messages)",
+     "type": "string"
+    },
+    "target_sender_jid": {
+     "description": "JID of the quoted message's original sender; required in group chats, omit in 1:1 chats (WhatsApp JID: individual as `<digits>@s.whatsapp.net` or bare phone digits, group as `<digits>-<timestamp>@g.us`)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "chat_jid",
+    "target_message_id",
+    "body"
+   ],
+   "type": "object"
+  },
+  "name": "send_reply"
+ }
+]
