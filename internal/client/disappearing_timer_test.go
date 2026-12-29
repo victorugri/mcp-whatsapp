@@ -53,6 +53,21 @@ func TestDisappearingTimerWorkflow(t *testing.T) {
 	}
 }
 
+func TestDisappearingTimerTurnedOffSendsPlainMessage(t *testing.T) {
+	c, sent := newOfflinePairedClient(t, nil)
+	chat := types.NewJID("123456", types.GroupServer)
+	stub(c).groupInfo = func(context.Context, types.JID) (*types.GroupInfo, error) {
+		return &types.GroupInfo{GroupEphemeral: types.GroupEphemeral{IsEphemeral: true}}, nil
+	}
+	r := c.sendPrepared(context.Background(), c.waClient(), chat, SendMediaOptions{Recipient: chat.String(), Caption: "Hello team"})
+	if !r.Success || len(*sent) != 1 {
+		t.Fatalf("result=%+v sent=%d", r, len(*sent))
+	}
+	if m := (*sent)[0].msg; m.GetConversation() != "Hello team" || m.GetExtendedTextMessage() != nil {
+		t.Fatalf("message: %v", m)
+	}
+}
+
 func TestDisappearingTimerRefusesBeforeUploadOrSend(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -60,7 +75,6 @@ func TestDisappearingTimerRefusesBeforeUploadOrSend(t *testing.T) {
 		err  error
 	}{
 		{"lookup error", nil, errors.New("offline")}, {"missing", nil, nil},
-		{"missing duration", &types.GroupInfo{GroupEphemeral: types.GroupEphemeral{IsEphemeral: true}}, nil},
 		{"inconsistent", &types.GroupInfo{GroupEphemeral: types.GroupEphemeral{DisappearingTimer: 10}}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

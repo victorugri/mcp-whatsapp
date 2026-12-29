@@ -228,7 +228,8 @@ func (c *Client) disappearingTimer(ctx context.Context, wa *whatsmeow.Client, ch
 func (c *Client) groupSendInfo(ctx context.Context, wa *whatsmeow.Client, chat types.JID) (*types.GroupInfo, error) {
 	lookup := c.apiFor(wa).GetGroupInfo
 	gi, err := lookup(ctx, chat)
-	if err != nil || gi == nil || (gi.IsEphemeral && gi.DisappearingTimer == 0) || (!gi.IsEphemeral && gi.DisappearingTimer != 0) {
+	// IsEphemeral with a zero timer is how WhatsApp reports a group whose timer was turned off.
+	if err != nil || gi == nil || (!gi.IsEphemeral && gi.DisappearingTimer != 0) {
 		return nil, fmt.Errorf("unable to verify group disappearing-message settings; message not sent")
 	}
 	return gi, nil
