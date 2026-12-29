@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 
 	"github.com/sealjay/mcp-whatsapp/internal/daemon"
 
@@ -72,6 +73,7 @@ func (s *sdkCandidate) consumePairEvents(ctx context.Context, events <-chan what
 				return
 			default:
 				terminal = event.Event
+				logPairEvent(os.Stderr, event)
 			}
 		}
 	}
