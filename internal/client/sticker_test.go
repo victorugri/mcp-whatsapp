@@ -105,6 +105,11 @@ func TestStickerRejectsInvalidPayloadsBeforeUpload(t *testing.T) {
 		binary.LittleEndian.PutUint32(data[4:8], uint32(len(data)-8))
 	}
 
+	bigStatic := append(bytes.Clone(valid), []byte("EXIF")...)
+	bigStatic = binary.LittleEndian.AppendUint32(bigStatic, maxStickerBytes)
+	bigStatic = append(bigStatic, make([]byte, maxStickerBytes)...)
+	binary.LittleEndian.PutUint32(bigStatic[4:8], uint32(len(bigStatic)-8))
+
 	c := &Client{allowedMediaRoot: t.TempDir()}
 	for _, tc := range []struct {
 		name, ext, want string
@@ -115,9 +120,14 @@ func TestStickerRejectsInvalidPayloadsBeforeUpload(t *testing.T) {
 		{"invalid RIFF size", ".webp", "valid WebP", valid[:len(valid)-1]},
 		{"invalid chunk size", ".webp", "valid WebP", badChunk},
 		{"corrupt frame", ".webp", "valid WebP", badFrame},
-		{"animation flag", ".webp", "animated WebP", animationFlag},
-		{"late animation chunk", ".webp", "animated WebP", lateAnimation},
-		{"too large", ".webp", "100 KiB", make([]byte, maxStickerBytes+1)},
+		{"animation flag without frames", ".webp", "valid WebP", animationFlag},
+		{"late animation chunk", ".webp", "valid WebP", lateAnimation},
+		{"static too large", ".webp", "100 KiB", bigStatic},
+		{"too large", ".webp", "500 KiB", make([]byte, maxAnimatedStickerBytes+1)},
+		{"animation too long", ".webp", "10 seconds", animatedSticker(5001, 0, 2)},
+		{"frame too short", ".webp", "8 ms", animatedSticker(7, 0, 2)},
+		{"frame outside canvas", ".webp", "animation frame", animatedSticker(33, 1, 2)},
+		{"animation without frames", ".webp", "valid WebP", animatedSticker(33, 0, 0)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(c.allowedMediaRoot, tc.name+tc.ext)
@@ -137,5 +147,40 @@ func TestStickerInDisappearingGroup(t *testing.T) {
 	applyDisappearingTimer(msg, 86400)
 	if got := msg.GetStickerMessage().GetContextInfo().GetExpiration(); got != 86400 {
 		t.Fatalf("sticker expiration = %d, want 86400", got)
+	}
+}
+
+// animatedSticker builds a minimal 512 × 512 animated WebP container. offset is
+// each frame's X position in the file's 2-pixel units.
+func animatedSticker(frameMS uint32, offset byte, frames int) []byte {
+	data := []byte("RIFF\x00\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x12\x00\x00\x00\xff\x01\x00\xff\x01\x00" +
+		"ANIM\x06\x00\x00\x00\x00\x00\x00\x00\x00\x00")
+	for range frames {
+		data = append(data, []byte("ANMF\x1a\x00\x00\x00")...)
+		data = append(data, offset, 0, 0, 0, 0, 0, 0xff, 1, 0, 0xff, 1, 0, byte(frameMS), byte(frameMS>>8), byte(frameMS>>16), 0)
+		data = append(data, []byte("VP8L\x01\x00\x00\x00\x2f\x00")...)
+	}
+	binary.LittleEndian.PutUint32(data[4:8], uint32(len(data)-8))
+	return data
+}
+
+func TestAnimatedStickerIsMarkedAnimated(t *testing.T) {
+	c := &Client{allowedMediaRoot: t.TempDir()}
+	path := filepath.Join(c.allowedMediaRoot, "dance.webp")
+	data := animatedSticker(33, 0, 3)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sticker, err := c.uploadSticker(context.Background(), path, func(_ context.Context, payload []byte, kind whatsmeow.MediaType) (whatsmeow.UploadResponse, error) {
+		if kind != whatsmeow.MediaImage || !bytes.Equal(payload, data) {
+			t.Fatal("upload changed the media encryption type or the sticker bytes")
+		}
+		return whatsmeow.UploadResponse{FileLength: uint64(len(payload))}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sticker.GetIsAnimated() {
+		t.Fatal("animated sticker was not marked animated")
 	}
 }
