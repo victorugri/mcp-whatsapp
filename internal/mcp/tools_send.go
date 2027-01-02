@@ -69,13 +69,13 @@ type sendFileArgs struct {
 
 func (s *Server) sendFileTool() toolSpec {
 	tool := mcp.NewTool("send_file",
-		mcp.WithDescription("Upload and send a picture, video, document, raw audio attachment, or static WebP sticker via WhatsApp, and store the outgoing message in the local cache. Use delete_message to request revocation, send_audio_message for voice notes, or send_message for plain text. Returns `{Success, Message, ID}` with the WhatsApp message ID on success."),
+		mcp.WithDescription("Upload and send a picture, video, document, raw audio attachment, or WebP sticker (static or animated) via WhatsApp, and store the outgoing message in the local cache. Use delete_message to request revocation, send_audio_message for voice notes, or send_message for plain text. Returns `{Success, Message, ID}` with the WhatsApp message ID on success."),
 		mcp.WithString("recipient", mcp.Required(), mcp.Description(recipientDesc)),
 		mcp.WithString("media_path", mcp.Required(), mcp.Description("absolute path to the media file; must sit under the configured media root (`WHATSAPP_MCP_MEDIA_ROOT`, default `<store>/uploads/`)")),
 		mcp.WithString("caption", mcp.Description("optional caption for image/video/document submessages; ignored for raw audio")),
 		mcp.WithBoolean("mark_chat_read", mcp.DefaultBool(false), mcp.Description("if true, also ack recent incoming messages in the chat to clear the unread badge (defaults to false)")),
 		mcp.WithBoolean("view_once", mcp.DefaultBool(false), mcp.Description("if true, mark image/video/audio submessages as view-once; silently ignored for documents (defaults to false)")),
-		mcp.WithBoolean("as_sticker", mcp.DefaultBool(false), mcp.Description("send a static 512 × 512 .webp file of at most 100 KiB as a sticker; leave caption empty and view_once false (defaults to false)")),
+		mcp.WithBoolean("as_sticker", mcp.DefaultBool(false), mcp.Description("send a 512 × 512 .webp file as a sticker, static up to 100 KiB or animated up to 500 KiB and 10 seconds; leave caption empty and view_once false (defaults to false)")),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithIdempotentHintAnnotation(false),

@@ -11,6 +11,7 @@ original: cada mudança lá pode virar conflito ao puxar atualizações.
 - `cmd/whatsapp-mcp/device_identity.go`: nome e ícone em "Dispositivos conectados", via `WHATSAPP_MCP_DEVICE_NAME` e `WHATSAPP_MCP_DEVICE_PLATFORM` (`DESKTOP`, `CHROME`…). Só valem ao parear de novo; o `index.js` define os valores.
 - `internal/client/send.go` (`groupSendInfo`) e os testes `disappearing_timer_test.go` e `mentions_test.go`: mudança nossa no código original. O WhatsApp informa um grupo com mensagens temporárias desligadas como `IsEphemeral` com duração 0, e o original recusava o envio. Ao puxar atualizações, mantenha.
 - `cmd/whatsapp-mcp/pair_event_log.go`: registra por que um pareamento não terminou (ex.: o WhatsApp pediu a chave de acesso). É chamado por uma linha nossa em `production_driver.go`, do original; mantenha ao puxar atualizações.
+- `internal/client/sticker.go` (e `sticker_test.go`): mudança nossa no código original. O original recusa figurinha animada; aqui `send_file` com `as_sticker` aceita WebP animado de até 500 KiB e 10 segundos. Ao puxar atualizações, mantenha, com as descrições em `tools_send.go` e `tools.json`.
 - `claude-desktop/build.ps1`: compila, testa e empacota no Windows. O GitHub Actions usa o mesmo script.
 
 ## Regras

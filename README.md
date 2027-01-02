@@ -191,7 +191,7 @@ For `recipient`, use phone digits without a leading `+`, spaces or punctuation, 
 | Tool | Purpose |
 |---|---|
 | `send_message` | Send a text message to a phone number or JID, with optional group mentions; `link_preview: bool` (default true) applies only when the daemon has [link previews](#link-previews) enabled (off by default) |
-| `send_file` | Send image/video/document/raw audio, or send a static WebP sticker with `as_sticker: true`. `view_once: true` applies to image/video/audio |
+| `send_file` | Send image/video/document/raw audio, or send a static or animated WebP sticker with `as_sticker: true`. `view_once: true` applies to image/video/audio |
 | `send_audio_message` | Send a voice note (auto-converts via ffmpeg if not `.ogg` Opus); supports `view_once: bool` |
 | `send_poll` | Send a poll with a question and 2+ options; `selectable_count` controls how many options a voter may pick. Generates the 32-byte `MessageSecret` required for votes to decrypt |
 | `send_poll_vote` | Cast a vote on a previously-seen poll; `options` must match option names exactly |
@@ -360,7 +360,7 @@ Off by default: `send_message` sends plain text and fetches nothing. With `-enab
 
 `WHATSAPP_MCP_MEDIA_ROOT` (default `<store>/uploads/`, created on first run) is the only directory the tools may touch for **user-supplied** send and output paths. The managed download cache lives separately under the store.
 
-- **Sending:** `send_file` and `send_audio_message` take a `media_path` under the root. To send a sticker, call `send_file` with `as_sticker: true` and a static 512 × 512 `.webp` file up to 100 KiB. Leave `caption` empty and `view_once` false. `as_sticker` defaults to false, so a WebP file normally sends as an image.
+- **Sending:** `send_file` and `send_audio_message` take a `media_path` under the root. To send a sticker, call `send_file` with `as_sticker: true` and a 512 × 512 `.webp` file: static up to 100 KiB, or animated up to 500 KiB and 10 seconds. Leave `caption` empty and `view_once` false. `as_sticker` defaults to false, so a WebP file normally sends as an image.
 - **Receiving:** Stickers appear as `sticker` media in message listings and can be downloaded as WebP. `download_media` caches to `<store>/<chat_jid>/<hex(message_id)>/<safe_filename>` (checked against the stored size and SHA-256). An optional `output_path` also writes a separate copy under the root. An existing file there is never replaced: the call succeeds without downloading again if that file already holds this media, and fails otherwise.
 - **MCP resource:** `whatsapp://media/{chat_jid}/{message_id}` returns up to 5 MiB of media bytes over MCP, downloading (and, for expired links, asking your phone to re-upload) when needed. Percent-encode the chat JID, including `@` as `%40`. It is available in read-only mode. Use `download_media` with `output_path` for larger files.
 - **Expired media links:** if the CDN returns HTTP 403, 404 or 410, `download_media` and `whatsapp://media/…` can request a fresh link from your phone. The daemon waits up to 30 seconds and tries the download once more. It saves the link only after the decrypted file matches the cached size and SHA-256.

@@ -364,12 +364,12 @@
    "idempotentHint": false,
    "openWorldHint": true
   },
-  "description": "Upload and send a picture, video, document, raw audio attachment, or static WebP sticker via WhatsApp, and store the outgoing message in the local cache. Use delete_message to request revocation, send_audio_message for voice notes, or send_message for plain text. Returns `{Success, Message, ID}` with the WhatsApp message ID on success.",
+  "description": "Upload and send a picture, video, document, raw audio attachment, or WebP sticker (static or animated) via WhatsApp, and store the outgoing message in the local cache. Use delete_message to request revocation, send_audio_message for voice notes, or send_message for plain text. Returns `{Success, Message, ID}` with the WhatsApp message ID on success.",
   "inputSchema": {
    "properties": {
     "as_sticker": {
      "default": false,
-     "description": "send a static 512 × 512 .webp file of at most 100 KiB as a sticker; leave caption empty and view_once false (defaults to false)",
+     "description": "send a 512 × 512 .webp file as a sticker, static up to 100 KiB or animated up to 500 KiB and 10 seconds; leave caption empty and view_once false (defaults to false)",
      "type": "boolean"
     },
     "caption": {
